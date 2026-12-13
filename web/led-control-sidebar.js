@@ -3,40 +3,8 @@
   window.__ledCtrlNavLoaded = true;
   const ID = 'led-ctrl-nav-link';
   const BULB_PATH = 'M9,21c0,0.55,0.45,1,1,1h4c0.55,0,1-0.45,1-1v-1H9V21z M12,2C8.14,2,5,5.14,5,9c0,2.38,1.19,4.47,3,5.74V17c0,0.55,0.45,1,1,1h6c0.55,0,1-0.45,1-1v-2.26c1.81-1.27,3-3.36,3-5.74C19,5.14,15.86,2,12,2z';
-  let enabled = true;
-  let checking = false;
-
-  function removeLink() {
-    const existing = document.getElementById(ID);
-    if (existing) existing.remove();
-  }
-
-  async function refreshEnabled() {
-    if (checking) return;
-    checking = true;
-    try {
-      const r = await fetch('/printer/objects/query?gcode_macro%20_LED_PULSE_STATE', { cache: 'no-store' });
-      if (r.ok) {
-        const j = await r.json();
-        const st = j?.result?.status?.['gcode_macro _LED_PULSE_STATE'];
-        if (st && typeof st.enabled !== 'undefined') {
-          enabled = Number(st.enabled) === 1;
-        }
-      }
-    } catch (_) {}
-    checking = false;
-    if (!enabled) {
-      removeLink();
-    } else {
-      inject();
-    }
-  }
 
   function inject() {
-    if (!enabled) {
-      removeLink();
-      return;
-    }
     if (document.getElementById(ID)) return;
     const items = [...document.querySelectorAll('nav a, .v-navigation-drawer a, aside a')];
     const anchor = items.find(a => /toolhead/i.test(a.textContent || '')) || items.find(a => /machine/i.test(a.textContent || ''));
@@ -60,7 +28,6 @@
 
   const obs = new MutationObserver(inject);
   obs.observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener('DOMContentLoaded', refreshEnabled);
-  refreshEnabled();
-  setInterval(refreshEnabled, 5000);
+  document.addEventListener('DOMContentLoaded', inject);
+  inject();
 })();
