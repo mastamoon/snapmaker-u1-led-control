@@ -59,6 +59,16 @@
     <div class="sr"><label>Min Brightness</label><input id="min_b" type="range" min="0.00" max="0.50" step="0.01" oninput="syncVals()"><span class="val" id="min_b_v"></span></div>
     <div class="sr"><label>Max Brightness</label><input id="max_b" type="range" min="0.20" max="1.00" step="0.01" oninput="syncVals()"><span class="val" id="max_b_v"></span></div>
   </div>
+  <div class="card">
+    <div class="row">
+      <div><div class="title">Custom Profiles</div><div class="sub">Save current slider settings as a named profile</div></div>
+      <div style="display:flex;gap:8px;">
+        <input id="profName" placeholder="Profile name..." style="background:#121417;border:1px solid #2b313a;color:#e6edf3;padding:8px 10px;border-radius:8px;width:150px;">
+        <button class="btn active" onclick="saveProfile()">Save</button>
+      </div>
+    </div>
+    <div id="profList" class="presets"></div>
+  </div>
   <div id="status">Connecting to Moonraker...</div>
 </div>
 <script>
@@ -71,7 +81,8 @@ function syncVals() {
 function render() {
   $('modToggle').textContent = state.enabled ? 'Mod: ON' : 'Mod: OFF';
   $('modToggle').className = 'btn ' + (state.enabled ? 'ok' : 'off');
-  [1,2,3].forEach(m => $('p'+m).className = 'btn' + (state.mode===m ? ' active' : ''));
+  [1,2,3].forEach(m => $('p'+m).className = 'btn' + (!activeProfile && state.mode===m ? ' active' : ''));
+  if (typeof renderProfiles === 'function') renderProfiles();
   ['period','width','gamma','min_b','max_b'].forEach(k => $(k).value = state[k]);
   syncVals();
 }
@@ -97,13 +108,55 @@ const PRESETS = {
   3: { period:3.2, width:6.0, gamma:2.0, min_b:0.02, max_b:1.00 }
 };
 async function selectPreset(m, macro) {
-  Object.assign(state, PRESETS[m], { mode: m });
+  activeProfile = null; Object.assign(state, PRESETS[m], { mode: m });
   render();
   const cmd = m === 1 ? "TUNE_LED_PULSE PERIOD=4.2 WIDTH=2.8 GAMMA=2.2 MIN=0.02 MAX=1.00\n" + macro : macro;
   await runGcode(cmd, "Switched to " + macro + " & saved.");
 }
-async function applyTuning() { state.mode = 1; render(); await runGcode(`TUNE_LED_PULSE PERIOD=${$('period').value} WIDTH=${$('width').value} GAMMA=${$('gamma').value} MIN=${$('min_b').value} MAX=${$('max_b').value}\nSTART_LED_PULSE`, 'Custom tuning applied & saved.'); }
-loadState();
+async function applyTuning() { activeProfile = null; state.mode = 1; render(); await runGcode(`TUNE_LED_PULSE PERIOD=${$('period').value} WIDTH=${$('width').value} GAMMA=${$('gamma').value} MIN=${$('min_b').value} MAX=${$('max_b').value}\nSTART_LED_PULSE`, 'Custom tuning applied & saved.'); }
+let profiles = {}; let activeProfile = null;
+async function loadProfiles() {
+  try {
+    const r = await fetch("/server/database/item?namespace=led_control&key=profiles");
+    if (r.ok) profiles = (await r.json()).result.value || {};
+  } catch (e) {}
+  renderProfiles();
+}
+async function persistProfiles() {
+  await fetch("/server/database/item", {
+    method: "POST", headers: {"Content-Type":"application/json"},
+    body: JSON.stringify({ namespace:"led_control", key:"profiles", value:profiles })
+  });
+}
+function renderProfiles() {
+  const el = $("profList"); el.innerHTML = "";
+  const names = Object.keys(profiles);
+  if (!names.length) { el.innerHTML = "<span class=sub>No saved profiles yet.</span>"; return; }
+  names.forEach(n => {
+    const d = document.createElement("div"); d.style.cssText = "display:flex;gap:4px;";
+    const b = document.createElement("button"); b.className = "btn" + (activeProfile === n ? " active" : ""); b.style.flex = "1"; b.textContent = n;
+    b.onclick = () => applyProfile(n);
+    const x = document.createElement("button"); x.className = "btn off"; x.textContent = "×";
+    x.onclick = () => deleteProfile(n);
+    d.append(b, x); el.append(d);
+  });
+}
+async function saveProfile() {
+  const n = $("profName").value.trim(); if (!n) return setStatus("Enter a profile name first.");
+  profiles[n] = { period:+$("period").value, width:+$("width").value, gamma:+$("gamma").value, min_b:+$("min_b").value, max_b:+$("max_b").value };
+  $("profName").value = ""; activeProfile = n; render(); await persistProfiles();
+  setStatus("Saved profile: " + n);
+}
+async function applyProfile(n) {
+  const p = profiles[n]; if (!p) return;
+  activeProfile = n; Object.assign(state, p, { mode:1 }); render();
+  await runGcode(`TUNE_LED_PULSE PERIOD=${p.period} WIDTH=${p.width} GAMMA=${p.gamma} MIN=${p.min_b} MAX=${p.max_b}\nSTART_LED_PULSE`, "Loaded profile: " + n);
+}
+async function deleteProfile(n) {
+  if (activeProfile === n) activeProfile = null; delete profiles[n]; render(); await persistProfiles();
+  setStatus("Deleted profile: " + n);
+}
+loadState(); loadProfiles();
 </script>
 </body>
 </html>
