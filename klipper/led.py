@@ -16,6 +16,7 @@ class LEDHelper:
         self.update_func = update_func
         self.led_count = led_count
         self.need_transmit = False
+        self._on_direct_set = None
         # Initial color
         red = config.getfloat('initial_RED', 0., minval=0., maxval=1.)
         green = config.getfloat('initial_GREEN', 0., minval=0., maxval=1.)
@@ -67,6 +68,8 @@ class LEDHelper:
         except self.printer.command_error as e:
             logging.exception("led update transmit error")
     def _set_led(self, color, index, transmit, sync):
+        if self._on_direct_set is not None:
+            self._on_direct_set(self)
         # Update and transmit data
         def lookahead_bgfunc(print_time):
             self.set_color(index, color)
@@ -112,9 +115,13 @@ class PrinterLED:
                                desc=self.cmd_SET_LED_TEMPLATE_help)
     def setup_helper(self, config, update_func, led_count=1):
         led_helper = LEDHelper(config, update_func, led_count)
+        led_helper._on_direct_set = self._clear_helper_templates
         name = config.get_name().split()[-1]
         self.led_helpers[name] = led_helper
         return led_helper
+    def _clear_helper_templates(self, led_helper):
+        for key in [k for k in self.active_templates if k[0] is led_helper]:
+            del self.active_templates[key]
     def _activate_timer(self):
         if self.render_timer is not None or not self.active_templates:
             return

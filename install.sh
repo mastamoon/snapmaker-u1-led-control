@@ -11,6 +11,7 @@ TAG='<script defer src="/led-control-sidebar.js"></script>'
 
 ssh "${HOST}" "mkdir -p '${WEB_DIR}'"
 scp config/cavity_led_pulse.cfg "${HOST}:${CFG_DST}"
+scp klipper/led.py "${HOST}:/home/lava/klipper/klippy/extras/led.py"
 scp scripts/S59led-control "${HOST}:${INIT_DST}"
 scp web/index.html "${HOST}:${WEB_DIR}/index.html"
 scp web/led-control-sidebar.js "${HOST}:${WEB_DIR}/led-control-sidebar.js"
