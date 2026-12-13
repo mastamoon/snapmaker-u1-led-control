@@ -5,15 +5,22 @@ HOST="${1:-root@192.168.1.128}"
 CFG_DST="/home/lava/printer_data/config/cavity_led_pulse.cfg"
 PRINTER_CFG="/home/lava/printer_data/config/printer.cfg"
 INIT_DST="/etc/init.d/S59led-control"
+WEB_DIR="/usr/local/led-control/html"
+NGINX_DST="/etc/nginx/fluidd.d/led-control.conf"
+TAG='<script defer src="/led-control-sidebar.js"></script>'
 
-echo "Deploying cavity_led_pulse.cfg and boot hook to ${HOST}..."
+ssh "${HOST}" "mkdir -p '${WEB_DIR}'"
 scp config/cavity_led_pulse.cfg "${HOST}:${CFG_DST}"
 scp scripts/S59led-control "${HOST}:${INIT_DST}"
+scp web/index.html "${HOST}:${WEB_DIR}/index.html"
+scp web/led-control-sidebar.js "${HOST}:${WEB_DIR}/led-control-sidebar.js"
+scp nginx/led-control.conf "${HOST}:${NGINX_DST}"
 
-echo "Enabling boot hook, patching led.py, and restarting Klipper..."
-ssh "${HOST}" "chmod +x '${INIT_DST}' && \
+ssh "${HOST}" "chmod +x '${INIT_DST}' && chmod -R a+rX /usr/local/led-control && \
   (grep -qxF '[include cavity_led_pulse.cfg]' '${PRINTER_CFG}' || sed -i '1i [include cavity_led_pulse.cfg]' '${PRINTER_CFG}') && \
-  '${INIT_DST}' start && \
-  /etc/init.d/S60klipper restart"
+  for idx in /home/lava/mainsail/index.html /home/lava/fluidd/index.html; do
+    [ -f \"\$idx\" ] && ! grep -q 'led-control-sidebar.js' \"\$idx\" && sed -i \"s|</body>|${TAG}</body>|\" \"\$idx\" || true
+  done && \
+  '${INIT_DST}' start && /etc/init.d/S50nginx reload && /etc/init.d/S60klipper restart"
 
-echo "Install complete."
+echo "Install complete. Open http://${HOST#*@}/led-control/"
