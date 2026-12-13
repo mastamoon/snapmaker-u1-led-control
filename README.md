@@ -61,6 +61,3 @@ Removes `cavity_led_pulse.cfg`, strips the include line from `printer.cfg`, remo
 - `docs/` — README screenshots (`CLC.png`, `CLC_sidebar.png`, `CLC_fc.png`).
 - `install.sh` / `uninstall.sh` — One-command deployment and rollback scripts.
 
-## License
-
-MIT — see [LICENSE](LICENSE).
