@@ -1,30 +1,36 @@
 #!/bin/sh
-# Re-apply 30 FPS cavity_led patch to Klipper led.py before S60klipper starts
 
-LED_PY="/home/lava/klipper/klippy/extras/led.py"
+FLAG="/oem/printer_data/config/extended/led_control.enabled"
+TAG='<script defer src="/led-control-sidebar.js"></script>'
+
+sync_script_tag() {
+  action="$1"
+  for idx in /home/lava/mainsail/index.html /home/lava/fluidd/index.html; do
+    [ -f "$idx" ] || continue
+    sed -i 's|<script defer src="/led-control-sidebar.js"></script>||g' "$idx"
+    if [ "$action" = "add" ]; then
+      sed -i "s|</body>|${TAG}</body>|" "$idx"
+    fi
+  done
+}
 
 case "$1" in
-  start|restart)
-    [ -f "$LED_PY" ] || exit 0
-    python3 -c '
-p = "/home/lava/klipper/klippy/extras/led.py"
-s = open(p).read()
-orig = s
-s = s.replace("reactor.register_timer(self.render_timer)", "reactor.unregister_timer(self.render_timer)")
-s = s.replace("RENDER_TIME = 0.500", "RENDER_TIME = 0.033")
-s = s.replace("RENDER_TIME = 0.040", "RENDER_TIME = 0.033")
-s = s.replace("PIN_MIN_TIME = 0.200", "PIN_MIN_TIME = 0.025")
-if "context[\"eventtime\"]" not in s:
-    s = s.replace("context = self.create_template_context(eventtime)", "context = self.create_template_context(eventtime)\n        context[\"eventtime\"] = eventtime")
-if s != orig:
-    open(p, "w").write(s)
-'
+  start)
+    if [ -d /oem/printer_data/config/extended ] && [ ! -f "$FLAG" ]; then
+      sync_script_tag remove
+      exit 0
+    fi
+    sync_script_tag add
     ;;
   stop)
+    sync_script_tag remove
+    ;;
+  restart)
+    "$0" stop
+    "$0" start
     ;;
   *)
     echo "Usage: $0 {start|stop|restart}"
     exit 1
     ;;
 esac
-exit 0
