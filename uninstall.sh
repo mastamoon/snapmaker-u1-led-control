@@ -5,9 +5,10 @@ HOST="${1:-root@192.168.1.128}"
 LED_PY="/home/lava/klipper/klippy/extras/led.py"
 CFG_DST="/home/lava/printer_data/config/cavity_led_pulse.cfg"
 PRINTER_CFG="/home/lava/printer_data/config/printer.cfg"
+INIT_DST="/etc/init.d/S59led-control"
 
-echo "Removing ${CFG_DST} and include line on ${HOST}..."
-ssh "${HOST}" "rm -f '${CFG_DST}' && sed -i '/^\[include cavity_led_pulse\.cfg\]$/d' '${PRINTER_CFG}'"
+echo "Removing config, include line, and boot hook on ${HOST}..."
+ssh "${HOST}" "rm -f '${CFG_DST}' '${INIT_DST}' && sed -i '/^\[include cavity_led_pulse\.cfg\]$/d' '${PRINTER_CFG}'"
 
 echo "Reverting ${LED_PY} to stock values on ${HOST}..."
 ssh "${HOST}" "python3 -c '
