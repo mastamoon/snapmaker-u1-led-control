@@ -2,6 +2,11 @@
 set -euo pipefail
 
 HOST="${1:-root@192.168.1.128}"
+
+if ssh "${HOST}" 'command -v curl >/dev/null 2>&1 && curl -fsS "http://127.0.0.1:7125/printer/objects/query?print_stats" 2>/dev/null | grep -q "\"state\": *\"printing\""'; then
+  echo "Error: A print is currently in progress on ${HOST}. Please wait until it finishes." >&2
+  exit 1
+fi
 CFG_DST="/home/lava/printer_data/config/cavity_led_pulse.cfg"
 PRINTER_CFG="/home/lava/printer_data/config/printer.cfg"
 INIT_DST="/etc/init.d/S59led-control"
